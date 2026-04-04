@@ -1,8 +1,38 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* App chrome */
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-2: #334155;
+  --border: #475569;
+  --text: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  /* Accent: warm gold/amber */
+  --accent: #f59e0b;
+  --accent-dim: #d97706;
+  --accent-bright: #fbbf24;
+
+  /* Terminal colors */
+  --term-bg: #0d1117;
+  --term-text: #c9d1d9;
+  --term-green: #3fb950;
+  --term-red: #f85149;
+  --term-yellow: #d29922;
+  --term-blue: #58a6ff;
+  --term-cyan: #39d353;
+  --term-magenta: #bc8cff;
+
+  /* Zone colors */
+  --zone-working: #d29922;
+  --zone-staging: #3fb950;
+  --zone-local: #58a6ff;
+  --zone-remote: #bc8cff;
+
+  --background: var(--bg);
+  --foreground: var(--text);
 }
 
 @theme inline {
@@ -12,15 +42,37 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans), system-ui, sans-serif;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--surface);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Terminal caret blink */
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+input:focus {
+  caret-color: var(--term-green);
 }
