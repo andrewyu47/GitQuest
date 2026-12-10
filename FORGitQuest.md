@@ -2,11 +2,11 @@
 
 ## What Is This?
 
-The Church Plant is a browser-based, interactive wargame for learning git. Think OverTheWire Bandit, but instead of hacking into servers, you're planting and growing a church. Every git concept maps to a ministry concept you already understand — staging area becomes sermon prep, commits become delivered sermons, branches become small group ministries, remotes become denomination headquarters.
+The Church Plant is a browser-based interactive wargame for learning git. Think OverTheWire Bandit, except instead of hacking into servers, I'm planting and growing a church. Every git concept maps to a ministry concept I already know. The staging area is sermon prep, commits are delivered sermons, branches are small group ministries, and remotes are denomination headquarters.
 
-The whole thing runs in your browser. No real git repo, no server, no database. A simulated git environment processes your commands, updates the state, and a visual panel shows you what just changed in real-time. You type `git add sermon.md` and watch it move from "Your Desk" to "Sermon Prep" in the visualizer. You type `git push` and see it land at "Denomination HQ."
+Everything runs in the browser without a real git repo, a server, or a database. A simulated git environment processes my commands and updates the state while a visual panel shows what changed in real time. When I type `git add sermon.md`, I watch it move from "Your Desk" to "Sermon Prep" in the visualizer. Typing `git push` sends it over to "Denomination HQ."
 
-16 chapters take you from `git init` to a complex multi-step "Final Boss" scenario where you branch, commit, and push a satellite campus launch plan.
+16 chapters cover the ground from `git init` to a multi-step "Final Boss" scenario where you branch, commit, and push a satellite campus launch plan.
 
 ---
 
@@ -14,20 +14,20 @@ The whole thing runs in your browser. No real git repo, no server, no database. 
 
 ### The Engine Pattern: Pure Function State Machine
 
-The heart of the app is `src/lib/git-engine.ts` — a pure function that takes the current repository state and a command string, and returns a new state plus output text:
+At the center of the app is `src/lib/git-engine.ts`, a pure function that takes the current repository state and a command string, then returns a new state and output text:
 
 ```
 (GitRepoState, "git commit -m 'Sunday sermon'") → (newState, "[main a1b2c3d] Sunday sermon")
 ```
 
-This is the most important architectural decision in the project. By making the engine a pure function:
+Making the engine a pure function was the most important architectural choice in the project:
 
-- **State lives in React.** The engine has zero side effects. `useState` holds the repo state, and every command produces a new state object that React re-renders.
-- **Reset is trivial.** To restart a chapter, just set state back to `chapter.initialState`. No cleanup, no teardown.
-- **Verification is a function call.** Each chapter's `verify()` function receives the current state and command history. It returns pass/fail. No timing issues, no race conditions.
-- **Testing would be dead simple.** Import the engine, pass it a state and command, assert on the output. (We didn't write tests for this MVP, but the architecture makes it trivial to add.)
+- **State lives in React.** The engine has zero side effects. `useState` holds the repo state, and every command produces a new state object for React to re-render.
+- **Reset is easy.** Restarting a chapter just sets state back to `chapter.initialState`, with no cleanup or teardown required.
+- **Verification is a function call.** Each chapter's `verify()` function takes the current state and command history and returns pass or fail, avoiding timing issues and race conditions.
+- **Testing would be simple.** You just import the engine, pass it a state and command, and check the output. (We didn't write tests for this MVP, though the setup makes them easy to add later.)
 
-This is a pattern worth internalizing: when you're simulating a system, make the simulation a pure transformer. Let the UI framework handle state. The engine just answers the question "if the world looks like X and the user does Y, what does the world look like now?"
+When you simulate a system, make the simulation a pure transformer and let the UI framework handle state. The engine just answers what the world looks like next if it starts as X and the user does Y.
 
 ### The State Model
 
@@ -46,9 +46,9 @@ interface GitRepoState {
 }
 ```
 
-Why `Record<string, string>` instead of `Map`? Because Records serialize to JSON naturally (for localStorage progress), and they work seamlessly with the spread operator for immutable updates. Every command handler creates new objects rather than mutating — `{ ...state, stagingArea: newStaging }`.
+We used `Record<string, string>` instead of `Map` because Records serialize cleanly to JSON for localStorage progress, and they work well with the spread operator for immutable updates. Every command handler creates a new object like `{ ...state, stagingArea: newStaging }` instead of mutating the old one.
 
-Each commit stores a full tree snapshot (every file's content at that point). Real git uses content-addressable blobs and tree objects, but that complexity adds zero educational value here. With full snapshots, `git diff` is just comparing two Records, and `git checkout` is just copying a commit's tree to the working directory.
+Each commit stores a full tree snapshot with every file's content at that point. Real git uses content-addressable blobs and tree objects, which adds zero educational value here. Full snapshots mean `git diff` just compares two Records, and `git checkout` copies a commit's tree to the working directory.
 
 ### The Chapter System
 
@@ -71,65 +71,65 @@ interface ChapterDefinition {
 }
 ```
 
-The key insight: each chapter is self-contained. It defines its own starting world, its own win condition, and its own teaching content. Adding a new chapter means writing a new file with these properties — no changes to the engine, the UI, or other chapters.
+Each chapter is self-contained, defining its own starting world and win condition alongside the teaching text. Adding a chapter just takes one new file with these properties, leaving the engine, UI, and other chapters untouched.
 
-The `verify` function is the cleverest part. Some chapters verify by checking state ("does a branch named 'youth-ministry' exist?"), others by checking command history ("did they run 'git log'?"), and the final boss checks multiple conditions. The verification runs after every command, so completion is detected instantly.
+The `verify` function does the heavy lifting. Some chapters check state (like whether a branch named `youth-ministry` exists), others check command history to see if `git log` ran, and the final boss checks multiple conditions. Because verification runs after every command, the app catches completion right away.
 
 ### The UI: Three Panels
 
 The chapter page (`src/app/chapter/[id]/page.tsx`) uses a three-column grid layout:
 
-1. **Left: Mission Panel** — The chapter narrative, objective, progressive hints, shell skill tip, Pinecone connection, and command history. This is the "briefing" — what you need to do and clues for how.
+1. **Left: Mission Panel.** Holds the chapter narrative, objective, progressive hints, shell skill tip, Pinecone connection, and command history. It acts as the briefing on what to do and how to get started.
 
-2. **Center: Terminal** — The main interaction surface. A simulated terminal with command input, scrollable output, up/down arrow history navigation, and tab completion. The terminal component (`src/components/terminal.tsx`) handles all the keyboard interaction; the parent page handles routing commands to the engine.
+2. **Center: Terminal.** The main workspace. It simulates a terminal with command input, scrollable output, up/down arrow history, and tab completion. `src/components/terminal.tsx` handles keyboard events while the parent page routes commands to the engine.
 
-3. **Right: Church Visualizer** — A real-time display of the repository state, themed as a church. Four zones stacked vertically: Your Desk (working directory), Sermon Prep (staging area), The Archive (local repository with branches and commit graph), and Denomination HQ (remote). Every command you type updates this instantly.
+3. **Right: Church Visualizer.** A live view of the repository state, themed as a church. Four vertical zones show Your Desk (working directory), Sermon Prep (staging area), The Archive (local repository with branches and commit graph), and Denomination HQ (remote). Every command updates this view right away.
 
 On mobile, the side panels collapse into toggle tabs below the terminal.
 
 ### How Commands Flow
 
-Here's the journey of a command from keystroke to screen:
+Here is what happens when you run a command:
 
 1. User types `git add sermon.md` and presses Enter
-2. `Terminal` component captures the input, adds it to display history, calls `onCommand(input)`
-3. `ChapterPage` passes this to `handleCommand`, which calls `execute(input)` from `useGitEngine`
-4. `useGitEngine` tries shell commands first (`executeShellCommand`), then git commands (`executeGitCommand`)
-5. `executeGitCommand` parses the input string into (subcommand, args, flags) and routes to `handleAdd`
-6. `handleAdd` receives the current state, creates a new staging area with `sermon.md` added, returns `{ output: "", success: true, newState }`
-7. `useGitEngine` updates React state with `setRepoState(newState)`, runs `chapter.verify(newState, history)`
-8. React re-renders: Terminal shows the (empty) output, Church Visualizer shows `sermon.md` appearing in the Sermon Prep zone
-9. If `verify` returns `{ passed: true }`, the completion modal appears after a short delay
+2. `Terminal` captures the input, adds it to display history, and calls `onCommand(input)`
+3. `ChapterPage` passes it to `handleCommand`, calling `execute(input)` from `useGitEngine`
+4. `useGitEngine` checks shell commands first (`executeShellCommand`), then git commands (`executeGitCommand`)
+5. `executeGitCommand` parses the string into subcommand, args, and flags, routing to `handleAdd`
+6. `handleAdd` takes the current state, builds a new staging area with `sermon.md` included, and returns `{ output: "", success: true, newState }`
+7. `useGitEngine` updates React state via `setRepoState(newState)` and runs `chapter.verify(newState, history)`
+8. React re-renders so the Terminal shows the empty output and the Church Visualizer moves `sermon.md` into Sermon Prep
+9. If `verify` returns `{ passed: true }`, the completion modal pops up after a brief pause
 
 ### The Command Parser
 
-`parseQuotedString` in the git engine handles the tricky parts of command-line parsing: quoted strings with spaces (`git commit -m "my long message"`), both single and double quotes, and multiple arguments. It's a simple character-by-character state machine — way more reliable than splitting on spaces.
+`parseQuotedString` in the git engine handles command-line quirks like spaces inside quotes (`git commit -m "my long message"`), single versus double quotes, and multiple arguments. A small character-by-character state machine proved much more reliable than splitting on spaces.
 
 ### Ahead/Behind Calculation
 
-One of the trickier pieces: computing how many commits a local branch is ahead of or behind its remote. The engine walks the commit DAG (directed acyclic graph) from both branch tips, building ancestor sets, then counts commits in one set but not the other. This is the same algorithm real git uses, just on a much smaller graph.
+Computing how many commits a local branch is ahead of or behind its remote took a little work. The engine walks the commit DAG (directed acyclic graph) from both branch tips to build ancestor sets, then counts the commits sitting in one set and missing from the other. Real git uses the same algorithm, just on larger graphs.
 
 ---
 
 ## The Theming: Why Church?
 
-The ministry metaphors aren't just decoration — they're a mnemonic device. Abstract concepts like "staging area" and "remote tracking branch" are hard to remember in isolation. But "sermon prep" and "denomination HQ" are concrete, familiar, and emotionally resonant for someone who lives that world.
+I used ministry metaphors as a memory aid rather than decoration. Terms like "staging area" and "remote tracking branch" are tough to hold onto by themselves, whereas "sermon prep" and "denomination HQ" already mean something concrete if you spend your week in a church.
 
-The Pinecone easter eggs work the same way. Connecting git's index to Pinecone's index, or branches to namespaces, reinforces that Andrew already works with these patterns daily. The concepts aren't foreign — they're wearing different clothes.
+The Pinecone easter eggs do something similar. Tying git's index to Pinecone's index, or branches to namespaces, reminds Andrew that he works with these patterns every day under different names.
 
 ### Files in the Simulated Repo
 
 Instead of `file1.txt`, the simulated files are:
-- `sermon.md` — this week's sermon draft
-- `hymns.txt` — worship song list
-- `bulletin.md` — church bulletin
-- `prayer-requests.txt` — prayer list
-- `budget.csv` — ministry budget
-- `event-plan.md` — upcoming event details
-- `volunteer-roster.txt` — who's serving
-- `youth-curriculum.md` — study materials
-- `outreach-plan.md` — community outreach
-- `launch-plan.md` — satellite campus plan (final boss)
+- `sermon.md`, this week's sermon draft
+- `hymns.txt`, worship song list
+- `bulletin.md`, church bulletin
+- `prayer-requests.txt`, prayer list
+- `budget.csv`, ministry budget
+- `event-plan.md`, upcoming event details
+- `volunteer-roster.txt`, who's serving
+- `youth-curriculum.md`, study materials
+- `outreach-plan.md`, community outreach
+- `launch-plan.md`, satellite campus plan (final boss)
 
 ---
 
@@ -163,10 +163,10 @@ GitQuest/
 
 ### Why Each Part Exists
 
-- **git-engine.ts** is ~1500 lines because git has a LOT of commands, each with nuanced behavior. Every handler mimics real git output formatting so the user learns to read actual git messages.
-- **shell-commands.ts** is separate because shell commands (ls, cat, echo) modify the working directory but don't touch git internals. Clean separation of concerns.
-- **chapters/** are separate files because each chapter is ~80 lines of config, narrative, and verification logic. Keeping them together in one file would be unreadable.
-- **progress.ts** wraps localStorage because SSR needs guarding (`typeof window === "undefined"` checks), and the progress shape might evolve.
+- **git-engine.ts** runs ~1500 lines because git has plenty of commands with fussy behavior. Every handler copies real git output formatting so you get used to reading actual git messages.
+- **shell-commands.ts** lives in its own file since commands like `ls`, `cat`, and `echo` edit the working directory without touching git internals.
+- **chapters/** are split out because each chapter takes ~80 lines of config, story, and verification logic, which would be a mess in one file.
+- **progress.ts** wraps localStorage to guard against SSR (`typeof window === "undefined"` checks) and keep room for the progress format to change later.
 
 ---
 
@@ -175,11 +175,11 @@ GitQuest/
 | Tech | Version | Why |
 |------|---------|-----|
 | Next.js | 16.2 | App Router with React 19. Server components for static pages, client components for interactive ones. |
-| TypeScript | 6.0 | The type system catches a LOT of bugs in state transformations. Every command handler's return type is enforced. |
-| Tailwind CSS 4 | 4.2 | Utility-first CSS with CSS custom properties for theming. The `color-mix()` function is used for transparent zone backgrounds. |
-| React 19 | 19.2 | `use()` hook for params in server components. `useCallback` prevents unnecessary re-renders in the terminal. |
+| TypeScript | 6.0 | The type system catches plenty of bugs in state transformations, and every command handler's return type is enforced. |
+| Tailwind CSS 4 | 4.2 | Utility-first CSS with CSS custom properties for theming. `color-mix()` handles transparent zone backgrounds. |
+| React 19 | 19.2 | `use()` hook for params in server components, plus `useCallback` to avoid extra re-renders in the terminal. |
 
-No UI component library. Every component is hand-built with Tailwind. This keeps the bundle tiny and the code transparent — no abstraction layers to debug through.
+There is no UI component library; everything is built directly with Tailwind. That keeps the bundle small and avoids extra layers of abstraction when debugging.
 
 ---
 
@@ -187,39 +187,39 @@ No UI component library. Every component is hand-built with Tailwind. This keeps
 
 ### 1. Pure Functions Make Simulations Easy
 
-The biggest win was making the git engine stateless. Early drafts had the engine maintaining internal state, which made reset, undo, and verification all complicated. Moving to pure functions simplified everything dramatically. The insight: state management is React's job. The engine should just be math.
+Making the git engine stateless paid off more than anything else. Early drafts kept state inside the engine, complicating reset, undo, and verification. Switching to pure functions cleared that up by leaving state management to React and keeping the engine down to plain input and output.
 
 ### 2. TypeScript's Circular Reference Detection
 
-We hit `TS7022: 'variable' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.` This happens when TypeScript can't infer the type of a variable that's used in a loop with itself. The fix: explicit type annotations on variables inside while loops that reference the accumulator. Example: `const c: GitCommit | undefined = state.commits[h]` instead of `const c = state.commits[h]`.
+We ran into `TS7022: 'variable' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.` TypeScript throws this when it cannot infer the type of a variable used inside its own loop. Adding explicit type annotations on variables inside `while` loops that reference the accumulator fixes it, like writing `const c: GitCommit | undefined = state.commits[h]` instead of `const c = state.commits[h]`.
 
 ### 3. Immutable State Updates in Nested Objects
 
-Git's state is deeply nested: `state.remotes.origin.branches.main`. Updating this immutably requires spreading at every level: `{ ...state, remotes: { ...state.remotes, [name]: { ...remote, branches: { ...remote.branches, [branch]: newHash } } } }`. It's verbose but correct. Mutation bugs in simulations are nightmarish to debug because the state looks right at the wrong time.
+Git state nests deeply, down to `state.remotes.origin.branches.main`. Updating it immutably means spreading every level: `{ ...state, remotes: { ...state.remotes, [name]: { ...remote, branches: { ...remote.branches, [branch]: newHash } } } }`. It reads long, though it prevents subtle mutation bugs where the simulation state looks fine at the wrong moment.
 
 ### 4. Command Parsing Is Harder Than It Looks
 
-Git commands have wildly inconsistent syntax: `-m "msg"`, `--amend`, `-u`, positional args mixed with flags. A simple `split(" ")` breaks on `git commit -m "my long message"`. The solution is a character-level parser that tracks quote state. Don't regex your way through CLI parsing.
+Git syntax is inconsistent, mixing `-m "msg"`, `--amend`, `-u`, and positional arguments. `split(" ")` falls apart as soon as someone types `git commit -m "my long message"`. Skip regexes for CLI parsing and write a small character-level parser that tracks quote state.
 
 ### 5. The Analogy IS the Learning
 
-The ministry metaphors aren't cute packaging — they're the pedagogical core. "The staging area is like sermon prep" communicates in one sentence what a paragraph of technical explanation struggles to convey. When building educational tools, the analogy framework matters more than the technical accuracy of the simulation.
+The church metaphors carry most of the teaching weight. Saying "the staging area is like sermon prep" gets the idea across faster than a paragraph of technical definitions. For a teaching tool, picking the right analogy matters more than simulating every internal detail of git.
 
 ### 6. Verification Design
 
-The `verify` function per chapter is surprisingly nuanced. Some chapters need state checks ("does branch X exist?"), others need history checks ("did they run git log?"), and some need both. The final boss checks five conditions. Making verification a function (not a static config) gives maximum flexibility.
+Writing each chapter's `verify` function took some care. Certain chapters check repo state (whether branch X exists), others check command history (whether `git log` ran), and some check both, up to five conditions on the final boss. Using a function instead of a static config object gave us the room to handle all of those cases.
 
 ---
 
 ## How Good Engineers Think About This
 
-**Separation of concerns:** The engine knows nothing about React. The UI knows nothing about git internals. The chapters know nothing about each other. Each piece can change independently.
+**Separation of concerns:** The engine knows nothing about React, the UI knows nothing about git internals, and chapters stay independent of one another, so any piece can change on its own.
 
-**Data-driven design:** Adding a chapter means writing a data file, not modifying code. The chapter page, terminal, and visualizer are all generic — they render whatever chapter you give them.
+**Data-driven design:** You add a chapter by writing a data file rather than touching UI code. The chapter page, terminal, and visualizer just render whatever chapter data they receive.
 
-**Progressive disclosure:** The hints system reveals information gradually. The visualizer shows only what's relevant. The shell skills are optional sidebars. Good tools don't dump everything at once.
+**Progressive disclosure:** Hints open one at a time, the visualizer sticks to what matters, and shell skills sit off to the side so the screen does not dump everything on you at once.
 
-**Realistic output:** The git command output mimics real git as closely as possible. When Andrew opens a real terminal, the output will look familiar. Don't teach people a simplified version they'll have to unlearn.
+**Realistic output:** Command responses match real git output closely, so opening an actual terminal later feels familiar instead of forcing Andrew to unlearn a toy dialect.
 
 ---
 
